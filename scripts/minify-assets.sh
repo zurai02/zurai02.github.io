@@ -21,7 +21,7 @@ minify_css() {
   local src="$1"
   local out="$2"
   if [[ -f "$src" ]]; then
-    npx --yes cleancss -o "$out" "$src"
+    npx --yes clean-css-cli -o "$out" "$src"
   fi
 }
 

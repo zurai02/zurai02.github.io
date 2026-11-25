@@ -13,8 +13,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
-  <!-- Canonical host redirect (synchronous, root-relative so it works at any 404 path) -->
-  <script src="/redirect.js"></script>
+  <!-- Canonical host redirect (root-relative so it works at any 404 path) -->
+  <script>
+    (function () {
+      var PRIMARY_HOST = 'zurai02.is-a.dev';
+      var host = window.location.hostname;
+      if (host && host !== PRIMARY_HOST && host !== 'localhost' && host !== '127.0.0.1') {
+        window.location.replace('https://' + PRIMARY_HOST + window.location.pathname + window.location.search + window.location.hash);
+      }
+    })();
+  </script>
 
   <!-- Shared styles -->
   <link rel="stylesheet" href="/style.css?v=ui-v14" />

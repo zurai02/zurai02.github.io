@@ -5,6 +5,27 @@
  */
 'use strict';
 
+/* ═══ 0. CANONICAL HOST REDIRECT ══════════════════════════════════════════ */
+(function () {
+  const PRIMARY_HOST = 'zurai02.is-a.dev';
+  if (typeof window === 'undefined' || !window.location) return;
+
+  try {
+    const host = window.location.hostname;
+    // If host is falsy or already the primary host, do nothing
+    if (!host || host === PRIMARY_HOST || host === 'localhost' || host === '127.0.0.1') return;
+
+    // Build destination preserving path, query and hash
+    const dest = 'https://' + PRIMARY_HOST + window.location.pathname + window.location.search + window.location.hash;
+
+    // Replace so it doesn't create a history entry
+    window.location.replace(dest);
+  } catch (err) {
+    // Silent failure — log for debugging
+    try { console.warn('redirect failed:', err); } catch (e) {}
+  }
+})();
+
 /* ═══ 1. CONFIG ═══════════════════════════════════════════════════════════ */
 const CFG = {
   glow:    { lerp: 0.07 },
