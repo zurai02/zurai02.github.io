@@ -221,7 +221,10 @@ const WasmEngine = (() => {
         get_y: x.get_y,
         get_alpha: x.get_alpha,
         get_size: x.get_size,
-        connection_alpha: x.connection_alpha,
+        connection_alpha: typeof x.connection_alpha === 'function' ? x.connection_alpha : (i, j, th) => {
+          const dx = x.get_x(i) - x.get_x(j), dy = x.get_y(i) - x.get_y(j), d = dx * dx + dy * dy, t = th * th;
+          return d >= t ? 0 : 1 - d / t;
+        },
       };
       console.log('[wasm] engine.wat compiled in-browser: particle engine running natively.');
       return;

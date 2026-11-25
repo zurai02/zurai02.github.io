@@ -28,7 +28,14 @@
 
 /* ═══ 1. CONFIG ═══════════════════════════════════════════════════════════ */
 const CFG = {
-  glow:    { lerp: 0.07 },
+  glow:     { lerp: 0.07 },
+  magnetic: {
+    lerp: 0.16,
+    defaultStrength: 0.24,
+    cardStrength: 0.12,
+    defaultMaxDist: 16,
+    cardMaxDist: 10,
+  },
   hero: {
     phrases: [
       'Roblox Scripting & Engine Optimization Specialist.',
@@ -231,7 +238,7 @@ function initNav() {
   onScroll();
 }
 
-/* ═══ 9. CURSOR GLOW + MAGNETIC BUTTONS ═════════════════════════════════ */
+/* ═══ 9. CURSOR GLOW ═════════════════════════════════════════════════════ */
 function initCursorGlow() {
   if (isMob() || !DOM.glow) return;
   let mx = innerWidth / 2, my = innerHeight / 2, gx = mx, gy = my, vis = false;
@@ -249,19 +256,6 @@ function initCursorGlow() {
     raf(tick);
   };
   raf(tick);
-
-  // Magnetic pull on interactive cards & buttons
-  document.querySelectorAll('.btn, .link-card').forEach(el => {
-    el.addEventListener('mousemove', e => {
-      const r = el.getBoundingClientRect();
-      const dx = e.clientX - (r.left + r.width / 2);
-      const dy = e.clientY - (r.top + r.height / 2);
-      el.style.transform = `translate(${dx * 0.12}px,${dy * 0.12}px)`;
-    });
-    el.addEventListener('mouseleave', () => {
-      el.style.transform = '';
-    });
-  });
 }
 
 /* ═══ 10. CARD TILT ═══════════════════════════════════════════════════════ */
@@ -287,17 +281,73 @@ function initCardTilt() {
 function initMagnetic() {
   window.initMagnetic = initMagnetic;
   if (isMob() || noMot()) return;
-  const targets = document.querySelectorAll(".btn, .badge, .link-card, .nav-link, .zc-toggle, .magnetic, .nav-logo, .blog-card, [data-magnetic]");
+
+  const targets = document.querySelectorAll(
+    '.btn, .badge, .link-card, .nav-link, .zc-toggle, .magnetic, .nav-logo, .blog-card, [data-magnetic]'
+  );
+
   targets.forEach(el => {
-    el.addEventListener("mousemove", e => {
+    if (el._magneticInit) return;
+    el._magneticInit = true;
+
+    const isCard = el.classList.contains('link-card') || el.classList.contains('blog-card');
+    const customStrength = parseFloat(el.getAttribute('data-magnetic-strength') || '');
+    const strength = Number.isFinite(customStrength) ? customStrength : (isCard ? CFG.magnetic.cardStrength : CFG.magnetic.defaultStrength);
+    const maxDist = isCard ? CFG.magnetic.cardMaxDist : CFG.magnetic.defaultMaxDist;
+    const lerpRate = CFG.magnetic.lerp;
+
+    let targetX = 0, targetY = 0;
+    let currX = 0, currY = 0;
+    let isHovered = false;
+    let animId = null;
+
+    const tick = () => {
+      // Linear lerp interpolation toward target position
+      currX += (targetX - currX) * lerpRate;
+      currY += (targetY - currY) * lerpRate;
+
+      // When cursor has left and element is back at resting position, stop rAF
+      if (!isHovered && Math.abs(currX) < 0.05 && Math.abs(currY) < 0.05) {
+        currX = 0;
+        currY = 0;
+        el.style.transform = '';
+        el.style.willChange = '';
+        animId = null;
+        return;
+      }
+
+      el.style.transform = `translate3d(${currX.toFixed(2)}px, ${currY.toFixed(2)}px, 0)`;
+      animId = raf(tick);
+    };
+
+    el.addEventListener('mouseenter', () => {
+      isHovered = true;
+      el.style.willChange = 'transform';
+      if (!animId) animId = raf(tick);
+    }, { passive: true });
+
+    el.addEventListener('mousemove', e => {
+      // Invariant origin calculation (subtract current translation to prevent feedback jitter)
       const r = el.getBoundingClientRect();
-      const x = e.clientX - r.left - r.width / 2;
-      const y = e.clientY - r.top - r.height / 2;
-      el.style.transform = "translate(" + (x * 0.22) + "px, " + (y * 0.22) + "px)";
-    });
-    el.addEventListener("mouseleave", () => {
-      el.style.transform = "";
-    });
+      const originX = r.left - currX + r.width / 2;
+      const originY = r.top - currY + r.height / 2;
+
+      // Smooth linear displacement
+      const dx = (e.clientX - originX) * strength;
+      const dy = (e.clientY - originY) * strength;
+
+      targetX = clamp(dx, -maxDist, maxDist);
+      targetY = clamp(dy, -maxDist, maxDist);
+
+      if (!animId) animId = raf(tick);
+    }, { passive: true });
+
+    el.addEventListener('mouseleave', () => {
+      isHovered = false;
+      targetX = 0;
+      targetY = 0;
+      if (!animId) animId = raf(tick);
+    }, { passive: true });
   });
 }
 

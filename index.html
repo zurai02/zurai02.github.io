@@ -25,6 +25,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <meta name="theme-color" content="#ff6b35" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="zurai02" />
@@ -199,9 +200,9 @@
     function showBlogFallback(container, blogUrl) { container.innerHTML = '<div class="blog-error"><p>Unable to load blog posts directly.</p><p><a href="' + blogUrl + '" target="_blank" rel="noopener noreferrer">Visit zurai02.is-a.dev/blog →</a></p><iframe src="' + blogUrl + '" class="blog-embed" title="zurai02 Blog" loading="lazy"></iframe></div>'; }
     function escapeHtml(text) { var div = document.createElement('div'); div.textContent = text == null ? '' : String(text); return div.innerHTML; }
   </script>
-  <script src="/wasm.js" defer></script>
+  <script src="/wasm.js?v=ui-v16" defer></script>
   <script src="/tapfx.js" defer></script>
-  <script src="/site.js?v=ui-v16" defer></script>
+  <script src="/site.js?v=ui-v17" defer></script>
   <script src="/chatbot.js?v=ui-v15" defer></script>
 </body>
 </html>
