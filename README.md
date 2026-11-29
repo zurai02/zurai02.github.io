@@ -1,4 +1,4 @@
-# zurai02.github.io
+# zurai02.is-a.dev
 
 A personal portfolio and profile site for `zurai02`, hosted on GitHub Pages.
 
