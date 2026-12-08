@@ -1,5 +1,5 @@
 /**
- * DomainGuard — Cloudflare Worker that monitors a domain and reports to Discord via a bot.
+ * DomainGuard - Cloudflare Worker that monitors a domain and reports to Discord via a bot.
  *
  * Required:
  *   DISCORD_BOT_TOKEN   (secret)  bot token
@@ -25,12 +25,12 @@
  *   SCAN_TOKEN (secret)           required: /ping and /report only run when given this token (and STATE KV is bound)
  */
 
-// ── Identity ──────────────────────────────────────────────────────────────────
+// -- Identity ------------------------------------------------------------------
 const DOMAIN      = "zurai02.is-a.dev";
 const SITE_URL    = `https://${DOMAIN}/`;
 const MAIL_DOMAIN = `mail.${DOMAIN}`;
 
-// ── Discord Bot ───────────────────────────────────────────────────────────────
+// -- Discord Bot ---------------------------------------------------------------
 const DISCORD_API         = "https://discord.com/api/v10";
 const DISCORD_TIMEOUT_MS  = 8_000;
 const DISCORD_MAX_RETRIES = 3;
@@ -40,7 +40,7 @@ const EMBEDS_PER_MESSAGE  = 10;
 const MESSAGE_CHAR_LIMIT  = 6_000;
 const FIELD_LIMIT         = 1_000;
 
-// ── DNS ───────────────────────────────────────────────────────────────────────
+// -- DNS -----------------------------------------------------------------------
 const DNS_PRIMARY  = "https://cloudflare-dns.com/dns-query";
 const DNS_FALLBACK = "https://dns.google/resolve";
 const DNS_TYPES    = { A:1, NS:2, CNAME:5, MX:15, TXT:16, AAAA:28, TLSA:52, CAA:257 };
@@ -49,7 +49,7 @@ const CHECK_RESERVE       = 6;
 const MAX_NAMES           = 40;
 const RESERVED_SUBREQUESTS= 14;
 
-// ── Checks ────────────────────────────────────────────────────────────────────
+// -- Checks --------------------------------------------------------------------
 const CHECK_TIMEOUT_MS        = 10_000;
 const SYNTH_TIMEOUT_MS        = 8_000;
 const SYNTH_SLOW_MS           = 2_000;
@@ -109,7 +109,7 @@ const DKIM_SELECTORS = [
 ];
 const DKIM_MAX_PROBES = 10;
 
-const COMMON_LABELS      = ["www","mail"];
+const COMMON_LABELS      = ["www","mail","_mta-sts"];
 const MAIL_COMMON_LABELS = ["_dmarc","_spf","brevo1._domainkey","brevo2._domainkey"];
 
 const MAIL_PROVIDERS = [
@@ -180,9 +180,9 @@ const SECURITY_PENALTIES = {
   unsafeLinks:      5,
 };
 
-// ── Utilities ─────────────────────────────────────────────────────────────────
+// -- Utilities -----------------------------------------------------------------
 const sleep        = (ms) => new Promise(r=>setTimeout(r,ms));
-const clip         = (text,max=FIELD_LIMIT) => text.length>max?`${text.slice(0,max-16)}\n… (truncated)`:text;
+const clip         = (text,max=FIELD_LIMIT) => text.length>max?`${text.slice(0,max-16)}\n... (truncated)`:text;
 const relativeTime = (ms) => `<t:${Math.floor(ms/1_000)}:R>`;
 const host         = (v) => String(v).trim().toLowerCase().replace(/\.$/,"");
 const sameList     = (a,b) => a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -271,7 +271,7 @@ async function readPrefix(response,maxBytes) {
   return text+decoder.decode();
 }
 
-// ── Discord Bot ───────────────────────────────────────────────────────────────
+// -- Discord Bot ---------------------------------------------------------------
 function embed({title,color,fields}) {
   return {
     title:  clip(title,250),
@@ -348,7 +348,7 @@ async function postEmbeds(env,embeds,mentionId=null) {
 const mentionIdOf  = (env) => /^\d{5,25}$/.test(String(env.ALERT_MENTION??""))?String(env.ALERT_MENTION):null;
 const needsMention = (e) => (e.event==="down"||e.event==="reminder")&&!e.check.advisory;
 
-// ── DNS Resolver ──────────────────────────────────────────────────────────────
+// -- DNS Resolver --------------------------------------------------------------
 class BudgetError extends Error {}
 
 function createResolver(budget) {
@@ -511,7 +511,7 @@ function snapshotOf(records) {
 function buildInventoryLines(records) {
   const lines=[];
   for(const{name,values}of records.values()) {
-    const parts=Object.entries(values).filter(([,v])=>v.length>0).map(([t,v])=>`${t}×${v.length}`);
+    const parts=Object.entries(values).filter(([,v])=>v.length>0).map(([t,v])=>`${t}x${v.length}`);
     if(parts.length) lines.push(`${shortName(name)}: ${parts.join(" ")}`);
   }
   return lines.length?lines:["No records found"];
@@ -527,7 +527,7 @@ function packLines(lines,maxChars) {
   return chunks;
 }
 
-// ── DNS drift ─────────────────────────────────────────────────────────────────
+// -- DNS drift -----------------------------------------------------------------
 function evaluateDrift(state,current,threshold,ignored) {
   const baselining=!state.records;
   const records={...state.records}, pending={...state.pending}, changes=[];
@@ -563,13 +563,13 @@ function buildChangeEmbed({key,added,removed}) {
     title:`DNS change: ${shortName(name)} ${type}`,
     color:COLORS.change,
     fields:[
-      {name:"Added",   value:added.length>0?added.join("\n"):"—"},
-      {name:"Removed", value:removed.length>0?removed.join("\n"):"—"},
+      {name:"Added",   value:added.length>0?added.join("\n"):"none"},
+      {name:"Removed", value:removed.length>0?removed.join("\n"):"none"},
     ],
   });
 }
 
-// ── CT logs ───────────────────────────────────────────────────────────────────
+// -- CT logs -------------------------------------------------------------------
 function parseCtDate(value) {
   if(!value) return null;
   const text=String(value);
@@ -622,7 +622,7 @@ async function refreshCt(previous,nowMs) {
   } catch(err) { console.error("CT lookup failed:",err); return old; }
 }
 
-// ── Individual checks ─────────────────────────────────────────────────────────
+// -- Individual checks ---------------------------------------------------------
 const skipped   = (detail) => ({ok:true,skipped:true,detail});
 const failure   = (err,fallback) =>
   err instanceof BudgetError?skipped("skipped: DNS query budget reached"):{ok:false,detail:err?.message||fallback};
@@ -663,7 +663,7 @@ function detectMailProvider(mxValues) {
 async function walkSpf(name,walk,depth=0,from=null) {
   const domain=host(name);
   if(depth>SPF_MAX_DEPTH){ walk.problems.add(`SPF chain deeper than ${SPF_MAX_DEPTH} at ${domain}`); return; }
-  if(walk.stack.has(domain)){ walk.problems.add(`SPF loop: ${[...walk.stack,domain].join(" → ")}`); return; }
+  if(walk.stack.has(domain)){ walk.problems.add(`SPF loop: ${[...walk.stack,domain].join(" -> ")}`); return; }
   walk.stack.add(domain); walk.visited.add(domain);
   try {
     const txt=await lookupTxt(walk.resolver,domain);
@@ -704,7 +704,7 @@ async function checkSpf(resolver,domain,requiredProvider) {
         spf.length>0?`${n}: ${spf.map(r=>`"${r}"`).join(" | ")}`:`${n}: no SPF (${otherTxt} other TXT)`);
       return{ok:false,detail:`${[...walk.problems].join("; ")}\nTrace:\n${traceLines.join("\n")}`};
     }
-    const chain=[...walk.visited].join(" → "), warnings=[...walk.warnings];
+    const chain=[...walk.visited].join(" -> "), warnings=[...walk.warnings];
     return{ok:true,detail:warnings.length>0?`${chain} (${warnings.join("; ")})`:chain};
   } catch(err){ return failure(err,"SPF lookup failed"); }
 }
@@ -830,7 +830,7 @@ function checkTakeover(ctx) {
     if(!record.dangling) continue;
     for(const cname of record.values.CNAME??[]) {
       const fp=TAKEOVER_FINGERPRINTS.find(f=>f.match.test(cname));
-      if(fp) dangerous.push(`${shortName(record.name)} → ${cname} (${fp.service})`);
+      if(fp) dangerous.push(`${shortName(record.name)} -> ${cname} (${fp.service})`);
     }
   }
   if(dangerous.length===0) return{ok:true,detail:"no high-risk dangling CNAMEs"};
@@ -865,7 +865,7 @@ function checkLatencyTrend(perf,nowMs) {
   const recentMedian=median(recent), baseMedian=median(base);
   if(baseMedian===0) return skipped("skipped: baseline median is zero");
   const ratio=recentMedian/baseMedian;
-  if(ratio>=LATENCY_WARN_FACTOR) return{ok:false,detail:`${recentMedian} ms (3d) is ${ratio.toFixed(1)}× baseline ${baseMedian} ms`};
+  if(ratio>=LATENCY_WARN_FACTOR) return{ok:false,detail:`${recentMedian} ms (3d) is ${ratio.toFixed(1)}x baseline ${baseMedian} ms`};
   return{ok:true,detail:`${recentMedian} ms (3d) vs ${baseMedian} ms baseline`};
 }
 
@@ -921,7 +921,7 @@ async function checkTlsa(ctx) {
 async function checkIpv6(ctx) {
   const apex=apexOf(ctx); if(!apex) return skipped("skipped: apex not discovered");
   const aaaa=apex.values.AAAA??[];
-  if(aaaa.length===0) return{ok:false,detail:`No AAAA records — IPv6 not supported`};
+  if(aaaa.length===0) return{ok:false,detail:`No AAAA records - IPv6 not supported`};
   if(ctx.resolver.remaining()<=CHECK_RESERVE) return{ok:true,detail:`${aaaa.length} AAAA (not probed)`};
   try {
     const ac=new AbortController(), tid=setTimeout(()=>ac.abort(),5_000);
@@ -937,7 +937,7 @@ async function checkTlsVersion() {
     const r=await fetch(`http://${DOMAIN}/`,{method:"HEAD",redirect:"manual",signal:ac.signal,headers:{"user-agent":"domainguard-tls"}});
     clearTimeout(tid); r.body?.cancel().catch(()=>{});
     const loc=r.headers.get("location")??"";
-    if(r.status>=300&&r.status<400&&/^https:\/\//i.test(loc)) return{ok:true,detail:`HTTP→HTTPS redirect (${r.status})`};
+    if(r.status>=300&&r.status<400&&/^https:\/\//i.test(loc)) return{ok:true,detail:`HTTP->HTTPS redirect (${r.status})`};
     if(r.status===0||r.status>=400) return{ok:false,detail:`http:// probe failed (HTTP ${r.status||"timeout"})`};
     return{ok:false,detail:`http://${DOMAIN}/ no HTTPS redirect (HTTP ${r.status})`};
   } catch(err){ return failure(err,"TLS probe failed"); }
@@ -949,10 +949,10 @@ async function checkDnssecDirect() {
     const r=await fetchWithTimeout(url,{headers:{accept:"application/dns-json"}},CHECK_TIMEOUT_MS);
     if(!r.ok){ await r.body?.cancel().catch(()=>{}); return skipped(`skipped: DNSSEC HTTP ${r.status}`); }
     const json=await r.json();
-    if(json.AD===true) return{ok:true,detail:"AD flag set — DNSSEC validated"};
+    if(json.AD===true) return{ok:true,detail:"AD flag set - DNSSEC validated"};
     const dnskeyUrl=`${DNS_PRIMARY}?name=${encodeURIComponent(DOMAIN)}&type=DNSKEY`;
     const dr=await fetchWithTimeout(dnskeyUrl,{headers:{accept:"application/dns-json"}},CHECK_TIMEOUT_MS);
-    if(dr.ok){ const dj=await dr.json(); if((dj.Answer?.length??0)>0) return{ok:false,detail:"DNSKEY exists but AD flag not set — misconfigured"}; }
+    if(dr.ok){ const dj=await dr.json(); if((dj.Answer?.length??0)>0) return{ok:false,detail:"DNSKEY exists but AD flag not set - misconfigured"}; }
     else { await dr.body?.cancel().catch(()=>{}); }
     return{ok:false,detail:"DNSSEC not configured"};
   } catch(err){ return failure(err,"DNSSEC check failed"); }
@@ -1009,7 +1009,7 @@ async function checkSite(env={},retry=true) {
   return attempt();
 }
 
-// ── GitHub Pages ──────────────────────────────────────────────────────────────
+// -- GitHub Pages --------------------------------------------------------------
 const githubEnabled = (env) => Boolean(env.GITHUB_TOKEN)&&/^[\w.-]+\/[\w.-]+$/.test(String(env.GITHUB_REPO??""));
 const GH_FAILED  = new Set(["errored","failure","error"]);
 const GH_RUNNING = new Set(["building","queued","in_progress","pending"]);
@@ -1084,7 +1084,7 @@ function pagesResult(github) {
   return{ok:true,detail:`deploy ${github.summary.build?.state??github.summary.status??"ok"}`};
 }
 
-// ── Security scan (synthetic) ─────────────────────────────────────────────────
+// -- Security scan (synthetic) -------------------------------------------------
 function cspQuality(csp) {
   const notes=[];
   const dir=(name)=>csp.match(new RegExp(`(?:^|;)\\s*${name}\\s+([^;]*)`, "i"))?.[1]??null;
@@ -1156,7 +1156,7 @@ function scanHtmlRisks(html) {
   if(sriNoCors) issues.push({key:null,label:"SRI without crossorigin",severity:"low",detail:`${sriNoCors} tag(s) have integrity= but no crossorigin, so the check can fail`});
 
   const jsLinks=(html.match(/\bhref\s*=\s*["']\s*javascript:/gi)??[]).length;
-  if(jsLinks) issues.push({key:"unsafeLinks",label:"javascript: links",severity:"medium",detail:`${jsLinks} href="javascript:…" link(s)`});
+  if(jsLinks) issues.push({key:"unsafeLinks",label:"javascript: links",severity:"medium",detail:`${jsLinks} href="javascript:..." link(s)`});
 
   const blank=[...html.matchAll(/<a\b[^>]*target\s*=\s*["']_blank["'][^>]*>/gi)].filter(([t])=>!/rel\s*=\s*["'][^"']*(noopener|noreferrer)/i.test(t));
   if(blank.length) issues.push({key:null,label:"Reverse tabnabbing",severity:"low",detail:`${blank.length} target=_blank without rel=noopener`});
@@ -1173,7 +1173,7 @@ function scanHtmlRisks(html) {
   if(risky) issues.push({key:null,label:"Risky inline script",severity:"low",detail:`${risky} inline script(s) use eval, new Function, document.write or innerHTML`});
 
   const secrets=html.match(/\b(?:AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}|sk_live_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35})\b/g)??[];
-  if(secrets.length) issues.push({key:"leakedSecret",label:"Secret in page",severity:"high",detail:`${secrets.length} token-like string(s) (${[...new Set(secrets.map(s=>s.slice(0,4)))].join(", ")}…) in the HTML`});
+  if(secrets.length) issues.push({key:"leakedSecret",label:"Secret in page",severity:"high",detail:`${secrets.length} token-like string(s) (${[...new Set(secrets.map(s=>s.slice(0,4)))].join(", ")}...) in the HTML`});
 
   const ignored=Object.entries(IGNORED_META_HEADERS).filter(([k])=>findMetaHttpEquiv(html,k)).map(([,l])=>l);
   if(ignored.length) issues.push({key:null,label:"Ignored meta headers",severity:"low",detail:`${ignored.join(", ")} in <meta http-equiv> have no effect`});
@@ -1234,11 +1234,11 @@ async function runSecurityScan(home,synthHttpsOk,allowance=0) {
   const order={high:0,medium:1,low:2,info:3};
   issues.sort((a,b)=>order[a.severity]-order[b.severity]);
   return{ok:score>=70&&highCount===0,score,grade,ms:home.ms,penalty,calls:exposure.calls,cspPresent:csp.present,cspNotes:csp.notes,issues,exposureChecked:exposure.checked,
-    detail:`Grade ${grade} (${score}/100) — ${issues.length?`${issues.length} finding(s)`:"no findings"}`};
+    detail:`Grade ${grade} (${score}/100) - ${issues.length?`${issues.length} finding(s)`:"no findings"}`};
 }
 
-// ── Synthetic tests ───────────────────────────────────────────────────────────
-// Each result: ok=false → fail, ok+warn → warn, ok+skip → skip, ok → pass.
+// -- Synthetic tests -----------------------------------------------------------
+// Each result: ok=false -> fail, ok+warn -> warn, ok+skip -> skip, ok -> pass.
 const synthState = (r) => !r.ok?"fail":r.skip?"skip":r.warn?"warn":"pass";
 
 function homepageTest(home) {
@@ -1249,8 +1249,8 @@ function homepageTest(home) {
   if(!/html/i.test(home.contentType)) return{...r,ok:true,warn:true,ms:home.ms,detail:`served as ${home.contentType||"unknown type"}`};
   const title=home.html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/\s+/g," ").trim();
   if(!title) return{...r,ok:true,warn:true,ms:home.ms,detail:"no <title>"};
-  if(home.ms>SYNTH_SLOW_MS) return{...r,ok:true,warn:true,ms:home.ms,detail:`slow: ${home.ms}ms · "${title.slice(0,40)}"`};
-  return{...r,ok:true,ms:home.ms,detail:`${home.ms}ms · "${title.slice(0,50)}"`};
+  if(home.ms>SYNTH_SLOW_MS) return{...r,ok:true,warn:true,ms:home.ms,detail:`slow: ${home.ms}ms | "${title.slice(0,40)}"`};
+  return{...r,ok:true,ms:home.ms,detail:`${home.ms}ms | "${title.slice(0,50)}"`};
 }
 
 async function synthGet(path,init={}) {
@@ -1261,7 +1261,7 @@ async function synthGet(path,init={}) {
 const isHtmlType = (response) => /html/i.test(response.headers.get("content-type")??"");
 
 const SYNTH_TESTS = [
-  { id:"https_only", label:"HTTP→HTTPS redirect", async run() {
+  { id:"https_only", label:"HTTP->HTTPS redirect", async run() {
     const start=Date.now();
     const{response,error}=await safeFetch(`http://${DOMAIN}/`,{method:"HEAD",redirect:"manual",headers:{"user-agent":SYNTH_UA}},SYNTH_TIMEOUT_MS);
     const ms=Date.now()-start;
@@ -1272,7 +1272,7 @@ const SYNTH_TESTS = [
     if(!isRedirect||target?.protocol!=="https:") return{ok:false,ms,detail:`HTTP ${response.status}, no HTTPS redirect`};
     if(target.hostname!==DOMAIN) return{ok:true,warn:true,ms,detail:`redirects to ${target.hostname}`};
     if(![301,308].includes(response.status)) return{ok:true,warn:true,ms,detail:`temporary redirect (${response.status})`};
-    return{ok:true,ms,detail:`${response.status} → ${target.origin}`};
+    return{ok:true,ms,detail:`${response.status} -> ${target.origin}`};
   }},
   { id:"not_found", label:"Missing pages return 404", async run() {
     const{response,error,ms}=await synthGet(`/__domainguard-${crypto.randomUUID().slice(0,8)}`);
@@ -1350,18 +1350,18 @@ function buildSecurityEmbed(security,synth) {
   for(const r of synth.results) counts[synthState(r)]++;
   const fields=[
     {name:"Grade",value:`${security.grade} (${security.score}/100)`,inline:true},
-    {name:"Synthetic tests",value:`${counts.pass} pass · ${counts.warn} warn · ${counts.fail} fail · ${counts.skip} skip`,inline:true},
+    {name:"Synthetic tests",value:`${counts.pass} pass | ${counts.warn} warn | ${counts.fail} fail | ${counts.skip} skip`,inline:true},
     {name:"Homepage time",value:`${security.ms}ms`,inline:true},
   ];
   if(!security.issues.some(i=>i.key==="weakCsp"||i.key==="missingCsp")) fields.push({name:"CSP (meta tag)",value:security.cspNotes.length?security.cspNotes.join(", ").slice(0,500):"strong"});
-  if(security.issues.length) fields.push({name:`Findings (${security.issues.length})`,value:security.issues.map(i=>`• **[${i.severity}]** ${i.label}: ${i.detail}`).join("\n").slice(0,FIELD_LIMIT)});
+  if(security.issues.length) fields.push({name:`Findings (${security.issues.length})`,value:security.issues.map(i=>`- **[${i.severity}]** ${i.label}: ${i.detail}`).join("\n").slice(0,FIELD_LIMIT)});
   fields.push({name:"Exposed files",inline:true,value:security.issues.some(i=>i.key==="exposedFile")?"see findings":security.exposureChecked.length?`none (${security.exposureChecked.join(", ")})`:"not checked (call budget)"});
-  fields.push({name:"Test results",value:synth.results.map(r=>`${synthState(r)}: ${r.label} — ${r.detail}`).join("\n").slice(0,FIELD_LIMIT)});
+  fields.push({name:"Test results",value:synth.results.map(r=>`${synthState(r)}: ${r.label} - ${r.detail}`).join("\n").slice(0,FIELD_LIMIT)});
   const failing=!security.ok||counts.fail>0;
-  return embed({title:`Security scan — ${failing?"Issues found":"All good"}`,color:!failing?COLORS.recovered:security.score>=60&&counts.fail===0?COLORS.warning:COLORS.down,fields});
+  return embed({title:`Security scan - ${failing?"Issues found":"All good"}`,color:!failing?COLORS.recovered:security.score>=60&&counts.fail===0?COLORS.warning:COLORS.down,fields});
 }
 
-// ── Audit ─────────────────────────────────────────────────────────────────────
+// -- Audit ---------------------------------------------------------------------
 const ASSET_EXT=/\.(?:js|css|svg|png|jpg|jpeg|gif|webp|ico|woff2?|ttf|otf|eot|map|json|xml|txt)(?:\?|$)/i;
 
 function robotsBlocksAll(text) {
@@ -1458,7 +1458,7 @@ async function runAudit(nowMs,allowance) {
 
 const auditResult = (audit,ran) => ({ok:audit.errors.length===0,detail:audit.errors.length>0?clip(audit.errors.slice(0,2).join("; "),400):`score ${audit.score}`,carried:!ran});
 
-// ── Stats ─────────────────────────────────────────────────────────────────────
+// -- Stats ---------------------------------------------------------------------
 const median     = (values) => { if(!values.length) return null; const s=[...values].sort((a,b)=>a-b), mid=s.length>>1; return s.length%2?s[mid]:Math.round((s[mid-1]+s[mid])/2); };
 const percentile = (values,p) => { if(!values.length) return null; const s=[...values].sort((a,b)=>a-b); return s[Math.min(s.length-1,Math.ceil(p*s.length)-1)]; };
 const durationText=(ms)=>{ const m=Math.round(ms/60_000); if(m<60) return`${m} min`; const h=m/60; return h<48?`${h.toFixed(1)} h`:`${(h/24).toFixed(1)} days`; };
@@ -1527,7 +1527,7 @@ function buildInsights(state,incidents,nowMs) {
   };
 }
 
-// ── State & checks machinery ──────────────────────────────────────────────────
+// -- State & checks machinery --------------------------------------------------
 const EMPTY_CHECK_STATE={fails:0,since:null,alertedAt:null};
 
 function evaluateCheck(prev,result,nowMs,threshold,remMs=DEFAULT_REMINDER_INTERVAL_MS,severity="warning") {
@@ -1551,7 +1551,7 @@ async function loadState(kv) {
   } catch(err){ console.error("KV read failed:",err); return{stateful:false,firstRun:false,state:empty}; }
 }
 
-// ── Embed builders ────────────────────────────────────────────────────────────
+// -- Embed builders ------------------------------------------------------------
 function buildEventEmbed({check,result,prev,next,event}) {
   if(event==="recovered") return embed({title:`Recovered: ${check.label}`,color:COLORS.recovered,fields:[{name:"Was failing since",value:prev.since?relativeTime(prev.since):"unknown"}]});
   const advisory=Boolean(check.advisory), severity=check.severity??(advisory?"advisory":"warning");
@@ -1586,7 +1586,7 @@ function insightFields(ins,nowMs) {
   const fields=[{name:"Uptime",value:`24h ${pct(ins.uptime.d1)} / 7d ${pct(ins.uptime.d7)} / 30d ${pct(ins.uptime.d30)}`,inline:true}];
   if(ins.latency) fields.push({name:"Response time (7d)",value:`median ${ins.latency.median}ms / p95 ${ins.latency.p95}ms (${ins.latency.n} samples)`,inline:true});
   if(ins.certDays!=null) fields.push({name:"Certificate",value:`${ins.certDays} days (${ins.certSource})`,inline:true});
-  if(ins.github) fields.push({name:"GitHub Pages",value:`${ins.github.build?.state??ins.github.status??"ok"} — HTTPS ${ins.github.https?"enforced":"NOT enforced"}`,inline:true});
+  if(ins.github) fields.push({name:"GitHub Pages",value:`${ins.github.build?.state??ins.github.status??"ok"} - HTTPS ${ins.github.https?"enforced":"NOT enforced"}`,inline:true});
   if(ins.audit) fields.push({name:"Site audit",value:`score ${ins.audit.score}: ${ins.audit.errors.length} err, ${ins.audit.warnings.length} warn`,inline:true});
   const downtime=ins.incidents.reduce((s,i)=>s+Math.max(0,(i.e??nowMs)-i.s),0);
   const mttrStr=ins.mttr!=null?` / MTTR ${durationText(ins.mttr)}`:"";
@@ -1612,7 +1612,7 @@ function buildHeartbeatEmbed({title,evaluated,discovery,resolver,insights,nowMs,
   return embeds({title:`${title}`,color:COLORS.heartbeat,fields});
 }
 
-// ── CHECKS list ───────────────────────────────────────────────────────────────
+// -- CHECKS list ---------------------------------------------------------------
 const auditEnabled        = (env) => String(env.AUDIT??"").toLowerCase()!=="off";
 const contentWatchEnabled = (env) => String(env.CONTENT_WATCH??"").toLowerCase()==="true";
 const fastSiteEnabled     = (env) => String(env.FAST_SITE_CHECK??"").toLowerCase()==="true";
@@ -1665,7 +1665,7 @@ function resolveBudgets(env) {
   return{subCap,dnsCap};
 }
 
-// ── Main monitor ──────────────────────────────────────────────────────────────
+// -- Main monitor --------------------------------------------------------------
 async function runMonitor(env,now,{forceReport=false}={}) {
   const nowMs=now.getTime();
   const{stateful,firstRun,state}=await loadState(env.STATE);
@@ -1819,7 +1819,7 @@ async function runMonitor(env,now,{forceReport=false}={}) {
   return delivered;
 }
 
-// ── Fast site check ───────────────────────────────────────────────────────────
+// -- Fast site check -----------------------------------------------------------
 let fastMemo=null;
 
 async function runFastSiteCheck(env,now) {
@@ -1843,14 +1843,14 @@ async function runFastSiteCheck(env,now) {
   console.log(JSON.stringify({run:"fast",ok:result.ok,event:event??null}));
 }
 
-// ── Heartbeat ping ────────────────────────────────────────────────────────────
+// -- Heartbeat ping ------------------------------------------------------------
 async function pingHeartbeat(env) {
   if(!env.HEARTBEAT_PING_URL) return;
   try { const r=await fetchWithTimeout(env.HEARTBEAT_PING_URL,{method:"GET"},PING_TIMEOUT_MS); await r.body?.cancel().catch(()=>{}); }
   catch(err){ console.error("Heartbeat ping failed:",err); }
 }
 
-// ── Rate limiting ─────────────────────────────────────────────────────────────
+// -- Rate limiting -------------------------------------------------------------
 async function isRateLimited(kv,ip,max=MAX_REPORTS_PER_HOUR,failClosed=false) {
   if(!kv) return failClosed;
   try {
@@ -1862,7 +1862,7 @@ async function isRateLimited(kv,ip,max=MAX_REPORTS_PER_HOUR,failClosed=false) {
   } catch { return failClosed; }
 }
 
-// ── Slash commands ────────────────────────────────────────────────────────────
+// -- Slash commands ------------------------------------------------------------
 const json = (data,status=200) => new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json"}});
 const EPHEMERAL = 64;
 
@@ -1943,7 +1943,7 @@ async function handleInteraction(request,env,ctx) {
   return json({type:4,data:{content:`Unknown command: ${String(name??"").replace(/[^\w-]/g,"").slice(0,32)||"?"}`,flags:EPHEMERAL}});
 }
 
-// ── Slash command registration ───────────────────────────────────────────────
+// -- Slash command registration -----------------------------------------------
 const COMMANDS_KEY = "commands-registered-v3";
 const TOKEN_OPTION = {type:3,name:"token",description:"Your SCAN_TOKEN",required:true,max_length:256};
 const COMMANDS = [
@@ -1978,7 +1978,7 @@ async function registerCommands(env) {
   return {ok:true,detail:`Registered /ping, /report and /maintenance for ${app.name}`};
 }
 
-// ── HTTP handler ──────────────────────────────────────────────────────────────
+// -- HTTP handler --------------------------------------------------------------
 async function handleIodefReport(request,env) {
   if(!env.DISCORD_BOT_TOKEN||!env.DISCORD_CHANNEL_ID) return new Response("Server not configured",{status:500});
   const sourceIp=request.headers.get("cf-connecting-ip")??"unknown";
@@ -2053,7 +2053,7 @@ async function handleFetch(request,env,ctx) {
   catch(err) { console.error("Request failed:",err); return withSecurityHeaders(new Response("Internal error",{status:500})); }
 }
 
-// ── Entry points ──────────────────────────────────────────────────────────────
+// -- Entry points --------------------------------------------------------------
 export default {
   fetch(request,env,ctx) {
     return handleFetch(request,env,ctx);
