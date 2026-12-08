@@ -1,8 +1,8 @@
 'use strict';
 
-const VERSION = 'v18';
+const VERSION = 'v19';
 const CACHE = `zurai02-shell-${VERSION}`;
-const SHELL = ['/','/index.html','/style.css','/style.min.css','/desktop-hover.css','/site.js','/manifest.json'];
+const SHELL = ['/','/index.html','/style.min.css','/desktop-hover.css','/site.min.js','/wasm.min.js','/tapfx.min.js','/chatbot.min.js','/maintenance.min.js','/manifest.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
