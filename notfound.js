@@ -9,6 +9,13 @@
       pathEl.textContent = p.length > 0 ? p : 'requested path';
     }
 
+    var back = document.getElementById('nf-back');
+    if (back) {
+      back.addEventListener('click', function (e) {
+        if (window.history.length > 1) { e.preventDefault(); window.history.back(); }
+      });
+    }
+
     var glow = document.getElementById('cursor-glow');
     if (glow) {
       window.addEventListener('pointermove', function (e) {

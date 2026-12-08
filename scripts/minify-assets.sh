@@ -35,6 +35,7 @@ minify_js "maintenance.js" "maintenance.min.js"
 minify_js "notfound.js" "notfound.min.js"
 minify_js "transformer.js" "transformer.min.js"
 minify_js "wasm.js" "wasm.min.js"
+minify_js "blog.js" "blog.min.js"
 
 
 minify_css "style.css" "style.min.css"
