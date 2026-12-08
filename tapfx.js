@@ -75,6 +75,7 @@
     }
     // Ring flash
     bursts.push({ ring: true, x, y, r: 2, life: 1.0 });
+    if (!running) { running = true; requestAnimationFrame(loop); }
   }
 
   // ── Draw ring flash ────────────────────────────────────────────────────────
@@ -91,9 +92,10 @@
   // ── Animation loop ────────────────────────────────────────────────────────
   let lastTime = performance.now();
 
+  let running = false;
   function loop(now) {
+    if (!bursts.length) { hideLayer(); running = false; return; }
     requestAnimationFrame(loop);
-    if (!bursts.length) { hideLayer(); return; }
 
     // Only clear/redraw the tap layer if there are active particles.
     // We draw on top of the existing bg-canvas (bg particles are drawn first by wasm.js).
@@ -140,7 +142,6 @@
       spawnBurst(e.clientX, e.clientY);
     });
 
-    requestAnimationFrame(loop);
     console.log("[tapfx] tap particles ready.");
   }
 
