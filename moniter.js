@@ -259,7 +259,10 @@ async function readPrefix(response,maxBytes) {
   let total=0,text="";
   while(total<maxBytes) {
     const wait=deadline-Date.now(); if(wait<=0) break;
-    const chunk=await Promise.race([reader.read(),sleep(wait).then(()=>({done:true}))]);
+    let timer;
+    const timeout=new Promise(r=>{ timer=setTimeout(()=>r({done:true}),wait); });
+    const chunk=await Promise.race([reader.read(),timeout]);
+    clearTimeout(timer);
     if(chunk.done) break;
     total+=chunk.value.byteLength;
     text+=decoder.decode(chunk.value,{stream:true});
@@ -1423,15 +1426,6 @@ async function runAudit(nowMs,allowance) {
   errors.push(...analysis.errors); warnings.push(...analysis.warnings); info.push(...analysis.info);
   if(calls<allowance) {
     try {
-      const r=await probe(`http://${DOMAIN}/`,{redirect:"manual"});
-      await r.body?.cancel().catch(()=>{});
-      const loc=r.headers.get("location")??"";
-      if(r.status===0||r.status<0) info.push("HTTP→HTTPS not testable from Workers runtime");
-      else if(!(r.status>=300&&r.status<400&&/^https:\/\//i.test(loc))) errors.push(`http://${DOMAIN}/ no HTTPS redirect (${r.status})`);
-    } catch { info.push("HTTP→HTTPS not testable from this runtime"); }
-  }
-  if(calls<allowance) {
-    try {
       const r=await probe(`https://www.${DOMAIN}/`,{redirect:"manual"});
       await r.body?.cancel().catch(()=>{});
       const loc=r.headers.get("location")??"";
@@ -1745,13 +1739,17 @@ async function runMonitor(env,now,{forceReport=false}={}) {
   if(auditEnabled(env)) byId.set("audit",audit?auditResult(audit,auditRan):skipped(auditStarved?"skipped: call budget":"skipped: awaiting first audit"));
 
   if(contentWatchEnabled(env)&&site.ok&&spareOf()>=1) {
-    let storedHash=null;
-    try{ storedHash=await env.STATE?.get(CONTENT_HASH_KEY); }catch{}
-    const result=await checkContentDrift(storedHash);
+    let storedHash=null,storedEtag=null;
+    try{
+      [storedHash,storedEtag]=await Promise.all([env.STATE?.get(CONTENT_HASH_KEY),env.STATE?.get(CONTENT_HASH_KEY+":etag")]);
+    }catch{}
+    const result=await checkContentDrift(storedHash,storedEtag);
     byId.set("content",result);
-    if(result.newHash&&result.newHash!==storedHash) {
-      try{ await env.STATE?.put(CONTENT_HASH_KEY,result.newHash,{expirationTtl:90*24*60*60}); }catch(err){ console.error("Content hash write failed:",err); }
-    }
+    const ttl={expirationTtl:90*24*60*60};
+    try{
+      if(result.newHash&&result.newHash!==storedHash) await env.STATE?.put(CONTENT_HASH_KEY,result.newHash,ttl);
+      if(result.newEtag&&result.newEtag!==storedEtag) await env.STATE?.put(CONTENT_HASH_KEY+":etag",result.newEtag,ttl);
+    }catch(err){ console.error("Content hash write failed:",err); }
   }
 
   const seenIds=new Set();
@@ -1903,9 +1901,19 @@ async function handleInteraction(request,env,ctx) {
   if(interaction.type!==2) return json({type:4,data:{content:"Unsupported interaction",flags:EPHEMERAL}});
 
   const name=interaction.data?.name;
-  if(name==="ping"||name==="report") {
+  if(name==="ping"||name==="report"||name==="maintenance") {
     const denied=await checkScanToken(interaction,env);
     if(denied) return json({type:4,data:{content:denied,flags:EPHEMERAL}});
+  }
+  if(name==="maintenance") {
+    const opt=(n)=>interaction.data?.options?.find(o=>o?.name===n)?.value;
+    if(opt("state")==="off") {
+      await env.STATE.delete(MAINTENANCE_KEY).catch(()=>{});
+      return json({type:4,data:{content:"Maintenance mode off.",flags:EPHEMERAL}});
+    }
+    const hours=Math.min(24,Math.max(1,Math.floor(Number(opt("hours")??2))||2));
+    await env.STATE.put(MAINTENANCE_KEY,"1",{expirationTtl:hours*3600});
+    return json({type:4,data:{content:"Maintenance mode on for "+hours+"h. Down and reminder alerts are silenced.",flags:EPHEMERAL}});
   }
   if(name==="ping") {
     const state=await env.STATE?.get(STATE_KEY,"json").catch(()=>null);
@@ -1936,13 +1944,25 @@ async function handleInteraction(request,env,ctx) {
 }
 
 // ── Slash command registration ───────────────────────────────────────────────
-const COMMANDS_KEY = "commands-registered-v2";
+const COMMANDS_KEY = "commands-registered-v3";
 const TOKEN_OPTION = {type:3,name:"token",description:"Your SCAN_TOKEN",required:true,max_length:256};
 const COMMANDS = [
   {name:"ping",description:"Check DomainGuard status",options:[TOKEN_OPTION]},
   {name:"report",description:"Run a scan and post a report",options:[TOKEN_OPTION]},
+  {name:"maintenance",description:"Silence down alerts for a while",options:[
+    {type:3,name:"state",description:"on or off",required:true,choices:[{name:"on",value:"on"},{name:"off",value:"off"}]},
+    TOKEN_OPTION,
+    {type:4,name:"hours",description:"Duration when turning on (default 2)",min_value:1,max_value:24},
+  ]},
 ];
-async function ensureCommands(env) {
+const RETRY_KEY = "commands-retry";
+async function ensureCommands(env,{force=false}={}) {
+  if(!force&&await env.STATE?.get(RETRY_KEY).catch(()=>null)) return {ok:false,detail:"Registration on cooldown after a failure"};
+  const r=await registerCommands(env);
+  if(!r.ok) await env.STATE?.put(RETRY_KEY,"1",{expirationTtl:3600}).catch(()=>{});
+  return r;
+}
+async function registerCommands(env) {
   if(!env.DISCORD_BOT_TOKEN) return {ok:false,detail:"DISCORD_BOT_TOKEN is not set"};
   if(await env.STATE?.get(COMMANDS_KEY).catch(()=>null)) return {ok:true,detail:"Commands already registered"};
   const headers={"Content-Type":"application/json","Authorization":`Bot ${env.DISCORD_BOT_TOKEN}`};
@@ -1955,7 +1975,7 @@ async function ensureCommands(env) {
     return {ok:false,detail:`Registering commands failed (${put.response?.status??"network error"}). Check the worker logs.`};
   }
   await env.STATE?.put(COMMANDS_KEY,new Date().toISOString());
-  return {ok:true,detail:`Registered /ping and /report for ${app.name}`};
+  return {ok:true,detail:`Registered /ping, /report and /maintenance for ${app.name}`};
 }
 
 // ── HTTP handler ──────────────────────────────────────────────────────────────
@@ -2005,7 +2025,7 @@ async function handleSetup(request,env) {
     const auth=request.headers.get("authorization")??"";
     if(!auth.startsWith("Bearer ")||!timingSafeEqual(auth.slice(7),env.SETUP_TOKEN)) return new Response("Unauthorized",{status:401,headers:{"www-authenticate":"Bearer"}});
   }
-  const r=await ensureCommands(env);
+  const r=await ensureCommands(env,{force:true});
   return new Response(r.detail,{status:r.ok?200:500,headers:{"content-type":"text/plain"}});
 }
 
