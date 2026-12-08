@@ -12,7 +12,7 @@
   <!-- Security -->
   <meta name="site-id" content="zurai02-1460949263650652200" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.github.com https://zurai02.is-a.dev https://raw.githubusercontent.com https://cloudflareinsights.com; frame-src https://zurai02.is-a.dev; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; connect-src 'self' https://api.github.com https://zurai02.is-a.dev https://raw.githubusercontent.com https://cloudflareinsights.com; frame-src https://zurai02.is-a.dev; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests" />
 
   <meta property="og:title" content="zurai02 — Roblox Scripting Specialist" />
   <meta property="og:description" content="Advanced client-side architecture and custom Luau modules that push Roblox performance to the limit." />
@@ -28,10 +28,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="zurai02" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,900;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.min.css?v=ui-v19" />
+  <link rel="preload" href="/fonts/Inter-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/style.min.css?v=ui-v23" />
 
   <style>
     .blog-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:1rem; margin-top:1.5rem; }
@@ -45,7 +43,7 @@
     .blog-loading .spinner { width:22px; height:22px; margin:0 auto .8rem; border:2px solid rgba(255,255,255,.1); border-top-color:#ff6b35; border-radius:50%; animation:spin .8s linear infinite; }
     @keyframes spin { to { transform:rotate(360deg); } }
     .blog-embed { width:100%; height:600px; margin-top:1.5rem; border:1px solid rgba(255,255,255,.08); border-radius:12px; background:rgba(255,255,255,.02); }
-    .blog-cta { color:#ff6b35; text-decoration:none; }
+    .blog-cta { color:#ff6b35; text-decoration:underline; text-underline-offset:2px; }
     .blog-cta:hover { text-decoration:underline; }
     .blog-read { margin-left:auto; color:#ff6b35; font-weight:600; }
   </style>
