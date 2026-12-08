@@ -94,6 +94,7 @@
 
   let running = false;
   function loop(now) {
+    if (!running) return;
     if (!bursts.length) { hideLayer(); running = false; return; }
     requestAnimationFrame(loop);
 
@@ -141,6 +142,14 @@
     window.addEventListener("pointerdown", e => {
       spawnBurst(e.clientX, e.clientY);
     });
+
+    // Opening a link switches tabs mid-burst and the browser pauses the
+    // animation. Clear it on the way out so coming back shows a clean page
+    // instead of a frozen half-finished burst picking up where it stopped.
+    const reset = () => { bursts.length = 0; running = false; hideLayer(); };
+    document.addEventListener("visibilitychange", () => { if (document.hidden) reset(); });
+    window.addEventListener("pagehide", reset);
+    window.addEventListener("pageshow", e => { if (e.persisted) reset(); });
 
     console.log("[tapfx] tap particles ready.");
   }
