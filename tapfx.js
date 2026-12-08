@@ -75,7 +75,7 @@
     }
     // Ring flash
     bursts.push({ ring: true, x, y, r: 2, life: 1.0 });
-    if (!running) { running = true; requestAnimationFrame(loop); }
+    if (!running) { running = true; lastTime = performance.now(); requestAnimationFrame(loop); }
   }
 
   // ── Draw ring flash ────────────────────────────────────────────────────────
