@@ -226,7 +226,6 @@ const WasmEngine = (() => {
           return d >= t ? 0 : 1 - d / t;
         },
       };
-      console.log('[wasm] engine.wat compiled in-browser: particle engine running natively.');
       return;
     } catch (err) {
       console.warn('[wasm] falling back to JS.', err);
