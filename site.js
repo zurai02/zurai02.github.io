@@ -131,9 +131,15 @@ function initScrollProgress() {
   const bar = document.createElement('div');
   bar.id = 'scroll-bar';
   document.body.appendChild(bar);
+  let ticking = false;
   window.addEventListener('scroll', () => {
-    const pct = (scrollY / (document.body.scrollHeight - innerHeight)) * 100;
-    bar.style.width = clamp(pct, 0, 100) + '%';
+    if (ticking) return;
+    ticking = true;
+    raf(() => {
+      ticking = false;
+      const pct = (scrollY / (document.body.scrollHeight - innerHeight)) * 100;
+      bar.style.width = clamp(pct, 0, 100) + '%';
+    });
   }, { passive: true });
 }
 
@@ -234,8 +240,13 @@ function initNav() {
     });
     links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === cur));
   };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
+  let ticking = false;
+  window.addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    raf(() => { ticking = false; onScroll(); });
+  }, { passive: true });
+  raf(onScroll);
 }
 
 /* ═══ 9. CURSOR GLOW ═════════════════════════════════════════════════════ */
@@ -388,11 +399,8 @@ function initScrollReveal() {
     });
   }, { threshold: 0, rootMargin: '0px' });
 
-  document.querySelectorAll('.reveal').forEach(el => {
-    const r = el.getBoundingClientRect();
-    if (r.top < innerHeight + 50 && r.bottom > 0) el.classList.add('visible');
-    else io.observe(el);
-  });
+  // Let the observer report what's already on screen (async, no forced layout).
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
   setTimeout(() => { if (document.querySelector('.reveal.visible')) clearTimeout(fb); }, 500);
 }
 
