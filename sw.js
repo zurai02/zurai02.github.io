@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 'v22';
+const VERSION = 'v23';
 const CACHE = `zurai02-shell-${VERSION}`;
 const SHELL = ['/','/index.html','/style.min.css','/desktop-hover.css','/site.min.js','/wasm.min.js','/tapfx.min.js','/chatbot.min.js','/maintenance.min.js','/manifest.json'];
 
