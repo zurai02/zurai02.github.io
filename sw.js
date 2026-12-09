@@ -1,6 +1,7 @@
 'use strict';
 
-const VERSION = 'v24';
+// Build id comes from the registration URL (/sw.js?v=<build>, see /version.json).
+const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const CACHE = `zurai02-shell-${VERSION}`;
 const SHELL = ['/','/index.html','/style.min.css','/desktop-hover.css','/site.min.js','/wasm.min.js','/tapfx.min.js','/chatbot.min.js','/maintenance.min.js','/manifest.json'];
 
@@ -46,14 +47,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  if (url.pathname === '/version.json' || url.pathname === '/sw.js') return;
   if (!/\.(?:css|js|json|webmanifest)$/i.test(url.pathname)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const cached = await cache.match(request, { ignoreSearch: true });
+    // Exact match, query included: a bumped ?v= always goes to the network.
+    const cached = await cache.match(request);
     const refresh = fetch(request).then((response) => {
       if (response.ok) event.waitUntil(cache.put(request, response.clone()));
       return response;
     }).catch(() => null);
-    return cached || await refresh || Response.error();
+    if (cached) return cached;
+    // Offline fallback: any cached copy of the same file.
+    return (await refresh) || (await cache.match(request, { ignoreSearch: true })) || Response.error();
   })());
 });

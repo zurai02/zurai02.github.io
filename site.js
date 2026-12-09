@@ -87,7 +87,7 @@ function injectStyles() {
     #welcome-overlay {
       position:fixed;inset:0;z-index:9999;
       display:flex;align-items:center;justify-content:center;
-      background:rgba(7,9,14,.97);backdrop-filter:blur(24px);
+      background:rgba(7,9,14,.97);contain:strict;
       animation:wo-in .4s ease both;
     }
     @keyframes wo-in{from{opacity:0}to{opacity:1}}
@@ -183,8 +183,12 @@ function _showOverlay(greet) {
   document.body.appendChild(ov);
 
   const dismiss = () => {
+    // Remove on animationend inside a frame (no long setTimeout task).
+    let gone = false;
+    const remove = () => { if (!gone) { gone = true; raf(() => ov.remove()); } };
+    ov.addEventListener('animationend', remove, { once: true });
+    setTimeout(remove, 600); // fallback if the animation never fires
     ov.style.animation = 'wo-out .35s ease forwards';
-    setTimeout(() => ov.remove(), 380);
   };
   $('welcome-enter')?.addEventListener('click', dismiss);
   document.addEventListener('keydown', dismiss, { once: true });
@@ -651,18 +655,4 @@ document.readyState === 'loading'
   ? document.addEventListener('DOMContentLoaded', init)
   : init();
 
-/* ── Service Worker ── */
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
-      .then(reg => {
-        reg.addEventListener('updatefound', () => {
-          const sw = reg.installing;
-          sw?.addEventListener('statechange', () => {
-            if (sw.state === 'installed' && navigator.serviceWorker.controller)
-              sw.postMessage('SKIP_WAITING');
-          });
-        });
-      }).catch(e => console.warn('[SW] failed:', e));
-  });
-}
+/* Service worker registration and updates live in sw-register.js */
