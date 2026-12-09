@@ -1,5 +1,6 @@
 Contact: mailto:contact@zurai02.is-a.dev
 Encryption: https://openpgpkey.mail.zurai02.is-a.dev/contact.asc
+Encryption: https://openpgpkey.mail.zurai02.is-a.dev/legacy-v4.asc
 Expires: 2027-05-30T00:00:00.000Z
 Preferred-Languages: en
 Canonical: https://zurai02.is-a.dev/.well-known/security.txt
